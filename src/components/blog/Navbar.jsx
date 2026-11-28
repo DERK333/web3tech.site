@@ -1,6 +1,23 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Menu, X, Terminal, Search, Sun, Moon, ArrowLeft, UserCircle, LogIn } from "lucide-react";
+import {
+  Menu,
+  X,
+  Terminal,
+  Search,
+  Sun,
+  Moon,
+  ArrowLeft,
+  ChevronDown,
+  UserCircle,
+  LogIn,
+  BarChart3,
+  Bot,
+  MessagesSquare,
+  LineChart,
+  Plug,
+  Settings as SettingsIcon,
+} from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import SearchOverlay from "@/components/blog/SearchOverlay";
 import { useTheme } from "@/hooks/useTheme";
@@ -19,363 +36,281 @@ const NAV_LINKS = [
   { label: "Tools", path: "https://sites.google.com/view/theweb3tech/begin", external: true },
 ];
 
-// How long the slide-out stays visible after the pointer leaves it
-const HIDE_DELAY_MS = 1200;
-
 export default function Navbar() {
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const hideTimer = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
   const { theme, toggle } = useTheme();
   const { isAuthenticated, user } = useAuth();
 
   // Show back button on sub-pages (blog posts, etc.)
-  const isChildRoute = location.pathname !== "/" && location.pathname !== "/blog" && location.pathname !== "/about" && location.pathname !== "/contact" && location.pathname !== "/settings";
+  const isChildRoute =
+    location.pathname !== "/" &&
+    location.pathname !== "/blog" &&
+    location.pathname !== "/about" &&
+    location.pathname !== "/contact" &&
+    location.pathname !== "/settings";
 
   const handleBack = () => {
-    if (window.history.length > 1) {
-      navigate(-1);
-    } else {
-      navigate("/blog");
-    }
+    if (window.history.length > 1) navigate(-1);
+    else navigate("/blog");
   };
 
-  // Desktop slide-out controls: open on hover/click, hide automatically
-  const cancelHide = () => clearTimeout(hideTimer.current);
-  const openDrawer = () => { cancelHide(); setDrawerOpen(true); };
-  const hideDrawer = () => { cancelHide(); setDrawerOpen(false); };
-  const scheduleHide = () => {
-    cancelHide();
-    hideTimer.current = setTimeout(() => setDrawerOpen(false), HIDE_DELAY_MS);
-  };
+  const isAdmin = user?.role === "admin";
 
-  useEffect(() => () => clearTimeout(hideTimer.current), []);
+  const accountLinks = [
+    ...(isAdmin
+      ? [
+          { label: "Analytics", path: "/analytics", icon: BarChart3 },
+          { label: "Market bot", path: "/trading", icon: Bot },
+          { label: "Reddit drafts", path: "/reddit", icon: MessagesSquare },
+        ]
+      : []),
+    ...(isAuthenticated
+      ? [
+          { label: "Market insights", path: "/market-insights", icon: LineChart },
+          { label: "Brokerage status", path: "/connection-status", icon: Plug },
+          { label: "Settings", path: "/settings", icon: SettingsIcon },
+        ]
+      : []),
+  ];
 
-  // Hide automatically when navigating anywhere
-  useEffect(() => { setDrawerOpen(false); }, [location.pathname]);
+  // Close every panel when the route changes
+  useEffect(() => {
+    setMenuOpen(false);
+    setMoreOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
-    const handler = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault();
+    const handler = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === "k") {
+        event.preventDefault();
         setSearchOpen(true);
       }
-      if (e.key === "Escape") hideDrawer();
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        setMoreOpen(false);
+      }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
-  const linkClasses = (path) =>
-    `flex items-center px-4 py-2.5 rounded-lg text-sm font-medium transition-all ${
-      location.pathname === path
+  const isActive = (path) =>
+    path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
+
+  const desktopLinkClass = (path) =>
+    `flex-shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors xl:px-3 xl:text-sm ${
+      isActive(path)
+        ? "text-primary bg-primary/10"
+        : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+    }`;
+
+  const mobileLinkClass = (path) =>
+    `flex items-center gap-2.5 px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
+      isActive(path)
         ? "text-primary bg-primary/10"
         : "text-muted-foreground hover:text-foreground hover:bg-secondary"
     }`;
 
   return (
     <>
-    <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
 
-    {/* Mobile + tablet top bar (below lg) — unchanged */}
-    <nav
-      className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50"
-      style={{ paddingTop: "env(safe-area-inset-top)" }}
-    >
-      <div className="max-w-6xl mx-auto px-4 sm:px-6">
-        <div className="flex items-center justify-between h-14">
-          {/* Back button on child routes (mobile) */}
+      <nav
+        className="fixed top-0 left-0 right-0 z-50 border-b border-border/50 bg-background/90 backdrop-blur-xl"
+        style={{ paddingTop: "env(safe-area-inset-top)" }}
+      >
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-3 sm:px-5">
+          {/* Back button on child routes (small screens) */}
           {isChildRoute && (
             <button
               onClick={handleBack}
-              className="p-2 -ml-2 text-muted-foreground hover:text-foreground select-none [-webkit-user-select:none] mr-1"
+              className="-ml-1 p-2 text-muted-foreground transition-colors hover:text-foreground lg:hidden"
               aria-label="Go back"
             >
-              <ArrowLeft className="w-5 h-5" />
+              <ArrowLeft className="h-5 w-5" />
             </button>
           )}
+
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-              <Terminal className="w-4 h-4 text-primary" />
+          <Link to="/" className="group flex flex-shrink-0 items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 transition-colors group-hover:bg-primary/20">
+              <Terminal className="h-4 w-4 text-primary" />
             </div>
-            <span className="font-heading font-bold text-lg text-foreground">
-              TheWeb3Tech
-            </span>
+            <span className="font-heading text-lg font-bold text-foreground">TheWeb3Tech</span>
           </Link>
 
-          {/* Mobile + tablet controls (below lg) */}
-          <div className="flex items-center gap-2">
-            <button
-              onClick={toggle}
-              className="p-2 text-muted-foreground hover:text-foreground"
-            >
-              {theme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-            </button>
+          {/* Full link list — every item stays reachable, scrolling sideways if the
+              viewport is narrow rather than being cut off */}
+          <div className="ml-2 hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto lg:flex [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {NAV_LINKS.map((link) =>
+              link.external ? (
+                <a
+                  key={link.path}
+                  href={link.path}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={desktopLinkClass(link.path)}
+                >
+                  {link.label}
+                </a>
+              ) : (
+                <Link key={link.path} to={link.path} className={desktopLinkClass(link.path)}>
+                  {link.label}
+                </Link>
+              )
+            )}
+          </div>
+
+          {/* Controls */}
+          <div className="ml-auto flex flex-shrink-0 items-center gap-1">
             <button
               onClick={() => setSearchOpen(true)}
-              className="p-2 text-muted-foreground hover:text-foreground"
+              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              aria-label="Search"
             >
-              <Search className="w-5 h-5" />
+              <Search className="h-5 w-5" />
             </button>
             <button
-              className="p-2 text-muted-foreground hover:text-foreground"
-              onClick={() => setMobileOpen(!mobileOpen)}
-              aria-label="Menu"
+              onClick={toggle}
+              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             >
-              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            </button>
+
+            {/* Account / admin links on desktop */}
+            {accountLinks.length > 0 && (
+              <div className="relative hidden lg:block">
+                <button
+                  onClick={() => setMoreOpen((open) => !open)}
+                  className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground xl:text-sm"
+                  aria-expanded={moreOpen}
+                >
+                  More
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${moreOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
+                <AnimatePresence>
+                  {moreOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-xl border border-border bg-card p-1.5 shadow-2xl"
+                    >
+                      {accountLinks.map(({ label, path, icon: Icon }) => (
+                        <Link
+                          key={path}
+                          to={path}
+                          onClick={() => setMoreOpen(false)}
+                          className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
+                            isActive(path)
+                              ? "bg-primary/10 text-primary"
+                              : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                          }`}
+                        >
+                          <Icon className="h-4 w-4" />
+                          {label}
+                        </Link>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
+
+            {!isAuthenticated && (
+              <Link
+                to="/login"
+                className="ml-1 hidden items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 lg:flex"
+              >
+                <LogIn className="h-3.5 w-3.5" /> Sign in
+              </Link>
+            )}
+
+            {/* Hamburger below lg */}
+            <button
+              onClick={() => setMenuOpen((open) => !open)}
+              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground lg:hidden"
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
+            >
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
-      </div>
 
-      {/* Mobile menu */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="lg:hidden overflow-y-auto overscroll-contain bg-card border-b border-border"
-            style={{ maxHeight: "calc(100dvh - 3.5rem - env(safe-area-inset-top))" }}
-          >
-            {/* pb-20 keeps the last links clear of the fixed mobile tab bar */}
-            <div className="px-4 py-3 pb-20 space-y-1">
-              {NAV_LINKS.map((link) =>
-                link.external ? (
-                  <a
-                    key={link.path}
-                    href={link.path}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => setMobileOpen(false)}
-                    className="block px-4 py-3 rounded-lg text-sm font-medium transition-all text-muted-foreground hover:text-foreground hover:bg-secondary"
-                  >
-                    {link.label}
-                  </a>
-                ) : (
-                  <Link
-                    key={link.path}
-                    to={link.path}
-                    onClick={() => setMobileOpen(false)}
-                    className={`block px-4 py-3 rounded-lg text-sm font-medium transition-all ${
-                      location.pathname === link.path
-                        ? "text-primary bg-primary/10"
-                        : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-                    }`}
-                  >
-                    {link.label}
-                  </Link>
-                    )
-                  )}
-                  {user?.role === "admin" && (
-                    <Link
-                      to="/analytics"
-                      onClick={() => setMobileOpen(false)}
-                      className={`block px-4 py-3 rounded-lg text-sm font-medium transition-all ${
-                        location.pathname === "/analytics"
-                          ? "text-primary bg-primary/10"
-                          : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-                      }`}
-                    >
-                      Analytics
-                    </Link>
-                  )}
-                  {user?.role === "admin" && (
-                    <Link
-                      to="/reddit"
-                      onClick={() => setMobileOpen(false)}
-                      className={`block px-4 py-3 rounded-lg text-sm font-medium transition-all ${
-                        location.pathname === "/reddit"
-                          ? "text-primary bg-primary/10"
-                          : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-                      }`}
-                    >
-                      Reddit drafts
-                    </Link>
-                  )}
-                  {user?.role === "admin" && (
-                    <Link
-                      to="/trading"
-                      onClick={() => setMobileOpen(false)}
-                      className={`block px-4 py-3 rounded-lg text-sm font-medium transition-all ${
-                        location.pathname === "/trading"
-                          ? "text-primary bg-primary/10"
-                          : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-                      }`}
-                    >
-                      Market bot
-                    </Link>
-                  )}
-                  {isAuthenticated && (
-                    <Link
-                      to="/market-insights"
-                      onClick={() => setMobileOpen(false)}
-                      className={`block px-4 py-3 rounded-lg text-sm font-medium transition-all ${
-                        location.pathname === "/market-insights"
-                          ? "text-primary bg-primary/10"
-                          : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-                      }`}
-                    >
-                      Market insights
-                    </Link>
-                  )}
-                  {isAuthenticated && (
-                    <Link
-                      to="/connection-status"
-                      onClick={() => setMobileOpen(false)}
-                      className={`block px-4 py-3 rounded-lg text-sm font-medium transition-all ${
-                        location.pathname === "/connection-status"
-                          ? "text-primary bg-primary/10"
-                          : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-                      }`}
-                    >
-                      Brokerage status
-                    </Link>
-                  )}
-                  {!isAuthenticated && (
-                    <Link
-                      to="/login"
-                      onClick={() => setMobileOpen(false)}
-                      className="flex items-center gap-2 mt-2 px-4 py-3 rounded-lg bg-primary text-primary-foreground font-medium text-sm hover:bg-primary/90 transition-colors"
-                    >
-                      <LogIn className="w-4 h-4" /> Sign In
-                    </Link>
-                  )}
-                  </div>
-                  </motion.div>
-                  )}
-                  </AnimatePresence>
-    </nav>
-
-    {/* Desktop slide-out navigation (lg+) */}
-
-    {/* Hover zone along the left edge: pointer at the edge slides the drawer out */}
-    <div
-      className="hidden lg:block fixed left-0 top-0 bottom-0 w-4 z-40"
-      onMouseEnter={openDrawer}
-      onMouseLeave={scheduleHide}
-      aria-hidden="true"
-    />
-
-    {/* Floating trigger tab, visible while the drawer is hidden */}
-    <button
-      onClick={openDrawer}
-      onMouseEnter={openDrawer}
-      onMouseLeave={scheduleHide}
-      aria-label="Open navigation"
-      className={`hidden lg:flex fixed left-0 top-6 z-50 items-center gap-2 rounded-r-xl border border-l-0 border-border/50 bg-card/95 backdrop-blur-xl px-3 py-2.5 text-muted-foreground hover:text-foreground hover:border-primary/30 transition-all duration-200 ${
-        drawerOpen ? "opacity-0 pointer-events-none" : "opacity-100"
-      }`}
-    >
-      <Menu className="w-5 h-5" />
-      <span className="text-xs font-semibold tracking-wide">MENU</span>
-    </button>
-
-    {/* The drawer itself: slides from the left, hides automatically */}
-    <aside
-      role="navigation"
-      aria-label="Main navigation"
-      className={`hidden lg:flex fixed left-0 top-0 bottom-0 z-50 w-72 flex-col border-r border-border/50 bg-card/95 backdrop-blur-xl transition-transform duration-300 ease-out ${
-        drawerOpen ? "translate-x-0" : "-translate-x-full"
-      }`}
-      onMouseEnter={openDrawer}
-      onMouseLeave={scheduleHide}
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between px-5 h-16 border-b border-border/50">
-        <Link to="/" onClick={hideDrawer} className="flex items-center gap-2 group">
-          <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-            <Terminal className="w-4 h-4 text-primary" />
-          </div>
-          <span className="font-heading font-bold text-lg text-foreground">TheWeb3Tech</span>
-        </Link>
-        <button
-          onClick={hideDrawer}
-          className="p-2 -mr-2 text-muted-foreground hover:text-foreground hover:bg-secondary rounded-lg transition-colors"
-          aria-label="Close navigation"
-        >
-          <X className="w-5 h-5" />
-        </button>
-      </div>
-
-      {/* Links */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-        {NAV_LINKS.map((link) =>
-          link.external ? (
-            <a
-              key={link.path}
-              href={link.path}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={hideDrawer}
-              className="flex items-center px-4 py-2.5 rounded-lg text-sm font-medium transition-all text-muted-foreground hover:text-foreground hover:bg-secondary"
+        {/* Small-screen menu: scrolls inside the screen, every item clickable */}
+        <AnimatePresence>
+          {menuOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="overflow-y-auto overscroll-contain border-b border-border bg-card lg:hidden"
+              style={{ maxHeight: "calc(100dvh - 3.5rem - env(safe-area-inset-top))" }}
             >
-              {link.label}
-            </a>
-          ) : (
-            <Link key={link.path} to={link.path} onClick={hideDrawer} className={linkClasses(link.path)}>
-              {link.label}
-            </Link>
-          )
-        )}
-        {user?.role === "admin" && (
-          <>
-            <Link to="/analytics" onClick={hideDrawer} className={linkClasses("/analytics")}>Analytics</Link>
-            <Link to="/trading" onClick={hideDrawer} className={linkClasses("/trading")}>Market bot</Link>
-            <Link to="/reddit" onClick={hideDrawer} className={linkClasses("/reddit")}>Reddit drafts</Link>
-          </>
-        )}
-        {isAuthenticated && (
-          <>
-            <Link to="/market-insights" onClick={hideDrawer} className={linkClasses("/market-insights")}>Market insights</Link>
-            <Link to="/connection-status" onClick={hideDrawer} className={linkClasses("/connection-status")}>Brokerage status</Link>
-          </>
-        )}
-      </nav>
+              <div className="space-y-1 px-3 py-3 pb-20">
+                {NAV_LINKS.map((link) =>
+                  link.external ? (
+                    <a
+                      key={link.path}
+                      href={link.path}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setMenuOpen(false)}
+                      className="block rounded-lg px-4 py-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    >
+                      {link.label}
+                    </a>
+                  ) : (
+                    <Link
+                      key={link.path}
+                      to={link.path}
+                      onClick={() => setMenuOpen(false)}
+                      className={mobileLinkClass(link.path)}
+                    >
+                      {link.label}
+                    </Link>
+                  )
+                )}
 
-      {/* Bottom utilities */}
-      <div className="border-t border-border/50 p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => { hideDrawer(); setSearchOpen(true); }}
-            className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-border/50 bg-secondary/50 text-muted-foreground hover:text-foreground hover:border-primary/30 transition-all text-sm"
-          >
-            <Search className="w-4 h-4" /> Search
-            <kbd className="text-[0.625rem] px-1.5 py-0.5 bg-background rounded border border-border/50">⌘K</kbd>
-          </button>
-          <button
-            onClick={toggle}
-            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            className="p-2.5 rounded-lg border border-border/50 bg-secondary/50 text-muted-foreground hover:text-foreground hover:border-primary/30 transition-all"
-          >
-            {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-        </div>
-        {isAuthenticated ? (
-          <Link
-            to="/settings"
-            onClick={hideDrawer}
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg border border-border/50 bg-secondary/50 text-muted-foreground hover:text-foreground hover:border-primary/30 transition-all text-sm ${
-              location.pathname === "/settings" ? "text-primary border-primary/30" : ""
-            }`}
-          >
-            <UserCircle className="w-4 h-4" /> Settings
-          </Link>
-        ) : (
-          <Link
-            to="/login"
-            onClick={hideDrawer}
-            className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground font-medium text-sm hover:bg-primary/90 transition-colors"
-          >
-            <LogIn className="w-4 h-4" /> Sign In
-          </Link>
-        )}
-      </div>
-    </aside>
+                {accountLinks.length > 0 && (
+                  <div className="my-2 border-t border-border/60 pt-2">
+                    {accountLinks.map(({ label, path, icon: Icon }) => (
+                      <Link
+                        key={path}
+                        to={path}
+                        onClick={() => setMenuOpen(false)}
+                        className={mobileLinkClass(path)}
+                      >
+                        <Icon className="h-4 w-4" />
+                        {label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+
+                {!isAuthenticated && (
+                  <Link
+                    to="/login"
+                    onClick={() => setMenuOpen(false)}
+                    className="mt-2 flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                  >
+                    <LogIn className="h-4 w-4" /> Sign In
+                  </Link>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </nav>
     </>
   );
 }

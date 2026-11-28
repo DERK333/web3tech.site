@@ -148,7 +148,7 @@ export default function Blog() {
       )}
 
       {/* Sticky search + filters bar */}
-      <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-sm pb-4 pt-2 -mx-4 sm:-mx-6 px-4 sm:px-6 border-b border-border/40 mb-8">
+      <div className="sticky top-14 z-20 bg-background/95 backdrop-blur-sm pb-4 pt-2 -mx-4 sm:-mx-6 px-4 sm:px-6 border-b border-border/40 mb-8">
         {/* Search Bar */}
         <div className="relative mb-3">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
