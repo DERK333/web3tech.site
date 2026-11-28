@@ -17,6 +17,7 @@ const NAME_MAP = { XBT: 'BTC', XDG: 'DOGE' };
 // Stablecoins and fiat never produce a trend worth trading.
 const STABLE = new Set([
   'USDT', 'USDC', 'DAI', 'TUSD', 'PYUSD', 'USDE', 'USDD', 'FDUSD', 'RLUSD',
+  'AUSD', 'USDG', 'USDS', 'USDP', 'BUSD', 'GUSD', 'LUSD', 'FRAX', 'SUSD',
   'EURC', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF',
 ]);
 

@@ -59,7 +59,10 @@ const MIN_SCAN_GAP_MS = 5 * 60 * 1000;
 // Each run scores the watchlist and the core liquid names, then the next slice
 // of the full platform universe. Higher would hammer the free data endpoints.
 const MAX_SCAN_ASSETS = 55;
-const MIN_ORDER_USD = 50;
+// Smallest order the bot will place. Kraken enforces each pair's real minimum
+// inside krakenBuy, so a modest live deposit can still be put to work instead
+// of sitting below a flat $50 floor.
+const MIN_ORDER_USD = 20;
 
 const money = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const units = (n) => Math.round((Number(n) + Number.EPSILON) * 1e6) / 1e6;
@@ -158,6 +161,10 @@ export default async function (req) {
     // Alpaca — so the entire market is covered on a rolling basis instead of a
     // handful of favourites.
     const watchlist = (await sr.entities.BotAsset.filter({ owner_id: ownerId, enabled: true })) || [];
+    // Open positions are read here, before the scan list is built, so every
+    // holding is re-priced on every run. A position the bot cannot see is one it
+    // can never exit, and a book full of those freezes every slot it owns.
+    const openPositions = (await sr.entities.BotPosition.filter({ owner_id: ownerId })) || [];
     const scanTargets = [];
     const seenSymbols = new Set();
     const addTarget = (asset) => {
@@ -168,6 +175,8 @@ export default async function (req) {
     };
 
     watchlist.forEach(addTarget);
+    // Holdings come next so they always make the cut when the scan is capped.
+    openPositions.forEach(addTarget);
     UNIVERSE.forEach(addTarget);
 
     const universeCredentials = await loadBrokerCredentials(sr, ownerId);
@@ -449,7 +458,7 @@ export default async function (req) {
     const maxPositions = Number(config.max_positions ?? DEFAULTS.max_positions);
     const maxPositionPct = Number(config.max_position_pct ?? DEFAULTS.max_position_pct);
 
-    const positions = (await sr.entities.BotPosition.filter({ owner_id: ownerId })) || [];
+    const positions = openPositions;
 
     // Mark to market.
     const marks = [];
@@ -708,7 +717,14 @@ export default async function (req) {
     );
 
     const opened = [];
-    let openCount = keptPositions.length;
+    // The limit applies per account, not across the whole app: a simulated book
+    // full of paper trades must never stop real money on Kraken or Alpaca from
+    // being deployed, and each live account is capped on its own holdings.
+    const bookCounts = { paper: 0, kraken: 0, alpaca: 0 };
+    keptPositions.forEach((p) => {
+      const venue = p.venue || 'paper';
+      bookCounts[venue] = (bookCounts[venue] || 0) + 1;
+    });
     // A scan that sprays ten orders is not selective. Two new ideas per run,
     // one in a weak tape, is enough.
     const maxNewThisRun = riskOff ? 1 : 2;
@@ -717,8 +733,6 @@ export default async function (req) {
     // full gate or came in as the best setup available, so it lives in one
     // place. Returns true when an order was actually placed.
     const tryOpen = async (candidate, bestAvailable = false) => {
-      if (openCount >= maxPositions) return false;
-
       let venue = venueFor(candidate.asset_class);
 
       // A live broker with no buying power cannot fill anything, and stalling
@@ -727,6 +741,10 @@ export default async function (req) {
       if (venue !== 'paper' && cashPots[venue] * (1 - reservePct / 100) < MIN_ORDER_USD) {
         venue = 'paper';
       }
+
+      // Each book has its own slot count, so a full paper book leaves live
+      // capacity untouched.
+      if ((bookCounts[venue] || 0) >= maxPositions) return false;
 
       // Only spare cash is deployed: the reserve is never touched, so money
       // already working in a healthy position is never sold to fund a new one.
@@ -815,7 +833,7 @@ export default async function (req) {
 
       held.add(candidate.symbol);
       tradedToday.add(candidate.symbol);
-      openCount++;
+      bookCounts[venue] = (bookCounts[venue] || 0) + 1;
       return true;
     };
 
@@ -830,7 +848,7 @@ export default async function (req) {
     // provided it is still estimated to gain, clears a slightly lower score
     // bar and carries no severe news risk. Every other protection — stop,
     // trail, position cap, daily brake — still applies.
-    if (!opened.length && !dailyBrake && openCount < maxPositions) {
+    if (!opened.length && !dailyBrake) {
       const bestAvailable = liveSignals
         .filter((s) => {
           const symbol = String(s.symbol).toUpperCase();
@@ -853,6 +871,10 @@ export default async function (req) {
     if (trades.length) await sr.entities.BotTrade.bulkCreate(trades);
 
     if (closed.length && user.email) waitUntil(sendCloseNotices(sr, user, closed));
+
+    // Say so when a book is full: otherwise a run that opens nothing looks like
+    // the bot ignored every setup instead of having no free slot.
+    const atBookLimit = opened.length === 0 && (bookCounts.paper || 0) >= maxPositions;
 
     const equity = money(totalCash() + investedValue);
     const liveVenues = [
@@ -877,6 +899,9 @@ export default async function (req) {
       `(${platform.cryptoCount} Kraken pairs, ${platform.stockCount} Alpaca stocks/ETFs)` +
       `. ${liveSignals.length} signals updated. ` +
       `${opened.length} opened, ${closed.length} closed. ` +
+      (atBookLimit
+        ? `Paper book full at ${maxPositions} positions — new entries wait for a slot to free. `
+        : '') +
       (researched ? `${researched} buy candidate${researched === 1 ? '' : 's'} news-checked. ` : '') +
       (riskOff ? 'Weak market breadth — half-size entries only. ' : '') +
       (dailyBrake
