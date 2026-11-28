@@ -139,9 +139,11 @@ export default function Navbar() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className="lg:hidden bg-card border-b border-border"
+            className="lg:hidden overflow-y-auto overscroll-contain bg-card border-b border-border"
+            style={{ maxHeight: "calc(100dvh - 3.5rem - env(safe-area-inset-top))" }}
           >
-            <div className="px-4 py-3 space-y-1">
+            {/* pb-20 keeps the last links clear of the fixed mobile tab bar */}
+            <div className="px-4 py-3 pb-20 space-y-1">
               {NAV_LINKS.map((link) =>
                 link.external ? (
                   <a
