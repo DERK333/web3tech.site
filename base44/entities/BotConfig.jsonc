@@ -46,6 +46,11 @@
       "default": 66,
       "description": "Base minimum score required to open a position"
     },
+    "crypto_entry_score": {
+      "type": "number",
+      "default": 40,
+      "description": "Score a crypto setup needs to be bought on Kraken \u2014 judged on its own, without the stock market's trend conditions"
+    },
     "learned_entry_score": {
       "type": "number",
       "description": "Entry bar the bot currently applies after tuning itself from realized results"

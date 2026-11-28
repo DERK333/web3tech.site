@@ -659,6 +659,22 @@ export default async function (req) {
 
     const entryBar = entryScore + (riskOff ? 6 : 0);
 
+    // Crypto is judged on its own bar. The stock tape's breadth surcharge and
+    // the 50/200-day trend conditions describe an equities market, not a 24/7
+    // one, so a Kraken entry is ranked by conviction and risk alone against the
+    // crypto score the user set. Its other protections — stop, trailing stop,
+    // take profit, position cap, daily loss brake — all still apply.
+    const cryptoBar = Number(config.crypto_entry_score ?? 40);
+    const barFor = (assetClass) => (assetClass === 'crypto' ? cryptoBar : entryBar);
+    const cryptoGate = (signal) => {
+      const fails = [];
+      if (effectiveScore(signal) < cryptoBar) fails.push('score below the crypto bar');
+      if (String(signal.news_risk || '') === 'severe') fails.push('serious news risk');
+      if (Number(signal.risk_pct ?? 0) > 60) fails.push('risk estimate too wide');
+      if (Number(signal.volatility_pct ?? 0) > 90) fails.push('volatility too high');
+      return fails;
+    };
+
     // ---- daily loss brake -------------------------------------------------
     // Realized losses booked today, measured against equity. Once the cap is
     // reached the bot still manages what it holds but opens nothing new until
@@ -685,15 +701,24 @@ export default async function (req) {
     for (const signal of liveSignals) {
       const symbol = String(signal.symbol).toUpperCase();
       if (held.has(symbol) || tradedToday.has(symbol)) continue;
-      if (signal.action !== 'strong_buy' && signal.action !== 'buy') continue;
       if (!(Number(signal.price) > 0)) continue;
 
-      const gate = entryGate(
-        { ...signal, score: effectiveScore(signal) },
-        { minScore: entryBar, minRewardRisk }
-      );
-      if (!gate.pass) {
-        gate.fails.forEach((f) => gateRejects.set(f, (gateRejects.get(f) || 0) + 1));
+      const isCrypto = signal.asset_class === 'crypto';
+      // An equity has to earn a buy label first. A crypto pair is not held to
+      // that label, because a falling coin market leaves every pair on 'avoid'
+      // for weeks and the Kraken money would never move; the crypto bar and its
+      // risk limits decide instead.
+      if (!isCrypto && signal.action !== 'strong_buy' && signal.action !== 'buy') continue;
+
+      const fails = isCrypto
+        ? cryptoGate(signal)
+        : entryGate(
+            { ...signal, score: effectiveScore(signal) },
+            { minScore: entryBar, minRewardRisk }
+          ).fails;
+
+      if (fails.length) {
+        fails.forEach((f) => gateRejects.set(f, (gateRejects.get(f) || 0) + 1));
         passedOn.push({
           symbol,
           asset_class: signal.asset_class,
@@ -703,7 +728,7 @@ export default async function (req) {
           risk_pct: signal.risk_pct ?? null,
           reward_risk: signal.reward_risk ?? null,
           news_risk: signal.news_risk || 'none',
-          reason: gate.fails.join(' · '),
+          reason: fails.join(' · '),
         });
         continue;
       }
@@ -752,14 +777,16 @@ export default async function (req) {
       if (spendable < MIN_ORDER_USD) return false;
 
       // Conviction sizing: a name barely over the bar gets the smallest slice,
-      // a strong one gets the full allowance. Half size in a risk-off tape.
+      // a strong one gets the full allowance. Half size in a risk-off equity
+      // tape — the stock tape says nothing about a crypto position.
       const equity = totalCash() + investedValue;
       const conviction = Math.max(
         0.6,
-        Math.min(1, 0.6 + (candidate.effective_score - entryBar) / 25)
+        Math.min(1, 0.6 + (candidate.effective_score - barFor(candidate.asset_class)) / 25)
       );
+      const tapeHaircut = riskOff && candidate.asset_class !== 'crypto' ? 0.5 : 1;
       const target = money(
-        (equity * maxPositionPct * conviction * (riskOff ? 0.5 : 1) * (bestAvailable ? 0.5 : 1)) / 100
+        (equity * maxPositionPct * conviction * tapeHaircut * (bestAvailable ? 0.5 : 1)) / 100
       );
       const notional = money(Math.min(target, orderCap, spendable));
       if (notional < MIN_ORDER_USD) return false;
