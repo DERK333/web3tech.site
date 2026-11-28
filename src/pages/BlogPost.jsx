@@ -7,6 +7,7 @@ import { BLOG_POSTS, AUTHOR } from "@/lib/blogData";
 import { applyInternalLinks } from "@/lib/internalLinks";
 import { extractHeadings, headingIdFromChildren } from "@/lib/toc";
 import TableOfContents from "@/components/blog/TableOfContents";
+import BlogSearchBar from "@/components/blog/BlogSearchBar";
 import CodeBlockCopy from "@/components/blog/CodeBlockCopy";
 import { base44 } from "@/api/base44Client";
 import CommentSection from "@/components/blog/CommentSection";
@@ -163,9 +164,14 @@ export default function BlogPost() {
         </div>
 
         {/* Excerpt pull-quote */}
-        <blockquote className="border-l-4 border-primary pl-4 py-1 mb-8 text-muted-foreground italic text-base">
+        <blockquote className="border-l-4 border-primary pl-4 py-1 mb-6 text-muted-foreground italic text-base">
           {post.excerpt}
         </blockquote>
+
+        {/* Find another post without leaving the article */}
+        <div className="mb-8">
+          <BlogSearchBar />
+        </div>
 
         {/* Table of contents (long posts only) */}
         <TableOfContents headings={extractHeadings(post.content)} />

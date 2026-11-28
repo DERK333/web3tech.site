@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Activity, ArrowRight, BookOpen } from "lucide-react";
 import BlogCard from "@/components/blog/BlogCard";
+import BlogSearchBar from "@/components/blog/BlogSearchBar";
 import { BLOG_POSTS } from "@/lib/blogData";
 
 const LINKS = [
@@ -43,6 +44,10 @@ export default function BotBlog() {
             <ArrowRight className="h-3 w-3" />
           </Link>
         ))}
+      </div>
+
+      <div className="mt-6 max-w-md">
+        <BlogSearchBar />
       </div>
 
       <div className="mt-8">

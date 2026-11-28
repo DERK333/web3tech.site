@@ -18,7 +18,7 @@ import PullToRefreshIndicator from "@/components/blog/PullToRefreshIndicator";
 export default function Blog() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeCategory, setActiveCategory] = useState("All");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "");
   const [activeTag, setActiveTag] = useState(searchParams.get("tag"));
   const [drawerOpen, setDrawerOpen] = useState(false);
 
